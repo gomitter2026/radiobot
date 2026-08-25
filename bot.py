@@ -31,11 +31,11 @@ except ImportError:
 MUSIC_LIST = {
     "radio1": "https://www.dropbox.com/scl/fi/72rdzsrcf0w3r1yhh3xuf/1.mp3?rlkey=0onnn1qpyfbvphagau524xtek&st=g6b4575x&dl=0",
     "radio2": "https://www.dropbox.com/scl/fi/axbhrrw6xuirl037164un/2.mp3?rlkey=rhl6j1wj87gowbipprbqxpeu6&st=jnbaxma2&dl=0",
-    "sample": "https://www.dropbox.com/scl/fi/gnprgjo9x6z63g0hfx3is/3.mp3?rlkey=43k13kzp0pixe9sasnjwhndzl&st=wwmp5ioc&dl=0",
-    "sample": "https://www.dropbox.com/scl/fi/g80458pau92ghd0mg06b1/4.mp3?rlkey=5jtalg8xfv1i4793i3chg3aob&st=ed1lhijf&dl=0",
-    "sample": "https://www.dropbox.com/scl/fi/7iirzw2lgmw3lhc2576pj/5.mp3?rlkey=znwofthicx8dodsc6sfnyps4z&st=f3clestp&dl=0", 
-    "sample": "https://www.dropbox.com/scl/fi/v2jeksnjx72iqbrvidtdm/6.mp3?rlkey=n4s2z50z7b0yow0o3mm3l41le&st=t7vod37g&dl=0",
-    "sample": "https://www.dropbox.com/scl/fi/ercj3jq5xninwrnxs3er8/7.mp3?rlkey=z4a8ft29mm4pb9nqegoyjc66w&st=918r3d5r&dl=0",
+    "radio3": "https://www.dropbox.com/scl/fi/gnprgjo9x6z63g0hfx3is/3.mp3?rlkey=43k13kzp0pixe9sasnjwhndzl&st=wwmp5ioc&dl=0",
+    "radio4": "https://www.dropbox.com/scl/fi/g80458pau92ghd0mg06b1/4.mp3?rlkey=5jtalg8xfv1i4793i3chg3aob&st=ed1lhijf&dl=0",
+    "radio5": "https://www.dropbox.com/scl/fi/7iirzw2lgmw3lhc2576pj/5.mp3?rlkey=znwofthicx8dodsc6sfnyps4z&st=f3clestp&dl=0", 
+    "radio6": "https://www.dropbox.com/scl/fi/v2jeksnjx72iqbrvidtdm/6.mp3?rlkey=n4s2z50z7b0yow0o3mm3l41le&st=t7vod37g&dl=0",
+    "radio7": "https://www.dropbox.com/scl/fi/ercj3jq5xninwrnxs3er8/7.mp3?rlkey=z4a8ft29mm4pb9nqegoyjc66w&st=918r3d5r&dl=0",
 }
 
 FFMPEG_OPTIONS = {

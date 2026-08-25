@@ -17,13 +17,27 @@ if not discord.opus.is_loaded():
         except OSError:
             continue
 
-from config import DISCORD_TOKEN, COMMAND_PREFIX
-import config
+# config.py から環境変数や設定を読み込み
+try:
+    from config import DISCORD_TOKEN, COMMAND_PREFIX
+except ImportError:
+    DISCORD_TOKEN = os.getenv('DISCORD_TOKEN')
+    COMMAND_PREFIX = '!'
 
-# --- 絶対パスで music フォルダの場所を確実に固定 ---
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-raw_music_dir = str(getattr(config, "MUSIC_DIR", "music")).lstrip(".").lstrip("/")
-MUSIC_DIR = os.path.join(BASE_DIR, raw_music_dir)
+# =========================================================
+# ★ここに音源の「名前」と「URL」のペアを登録します★
+# （末尾が .mp3 などの直リンクURLを指定してください）
+# =========================================================
+MUSIC_LIST = {
+    "radio1": "https://example.com/files/radio_episode1.mp3",
+    "radio2": "https://example.com/files/radio_episode2.mp3",
+    "sample": "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3",
+}
+
+FFMPEG_OPTIONS = {
+    'before_options': '-reconnect 1 -reconnect_streamed 1 -reconnect_delay_max 5',
+    'options': '-vn',
+}
 
 intents = discord.Intents.default()
 intents.message_content = True
@@ -31,15 +45,13 @@ intents.voice_states = True
 
 bot = commands.Bot(command_prefix=COMMAND_PREFIX, intents=intents)
 
-ALLOWED_EXTENSIONS = (".mp3",)
-
 
 class GuildMusicState:
     """サーバー(ギルド)ごとの再生状態を保持するクラス"""
 
     def __init__(self):
-        self.queue: list[str] = []       # 再生待ちファイル名のリスト
-        self.current: str | None = None  # 現在再生中のファイル名
+        self.queue: list[str] = []       # 再生待ち（MUSIC_LISTのキー名）のリスト
+        self.current: str | None = None  # 現在再生中のキー名
         self.voice_client: discord.VoiceClient | None = None
 
     def is_playing(self) -> bool:
@@ -56,28 +68,17 @@ def get_state(guild_id: int) -> GuildMusicState:
     return music_states[guild_id]
 
 
-def list_music_files() -> list[str]:
-    if not os.path.isdir(MUSIC_DIR):
-        return []
-    files = [f for f in os.listdir(MUSIC_DIR) if f.lower().endswith(ALLOWED_EXTENSIONS)]
-    return sorted(files)
-
-
-def find_music_file(keyword: str) -> str | None:
-    """曲名の部分一致・拡張子省略に対応してファイルを探す"""
-    files = list_music_files()
+def find_music_key(keyword: str) -> str | None:
+    """部分一致で音源のキーを探す"""
     keyword_lower = keyword.lower()
-
-    # 完全一致(拡張子込み)
-    for f in files:
-        if f.lower() == keyword_lower:
-            return f
-    # 完全一致(拡張子なし)
-    for f in files:
-        if os.path.splitext(f)[0].lower() == keyword_lower:
-            return f
+    
+    # 完全一致
+    for key in MUSIC_LIST.keys():
+        if key.lower() == keyword_lower:
+            return key
+            
     # 部分一致
-    matches = [f for f in files if keyword_lower in f.lower()]
+    matches = [key for key in MUSIC_LIST.keys() if keyword_lower in key.lower()]
     if len(matches) == 1:
         return matches[0]
     return None
@@ -114,17 +115,12 @@ def play_next(ctx: commands.Context):
         state.current = None
         return
 
-    next_file = state.queue.pop(0)
-    state.current = next_file
-    filepath = os.path.join(MUSIC_DIR, next_file)
-
-    ffmpeg_options = {
-        'before_options': '-nostdin',
-        'options': '-vn'
-    }
+    next_key = state.queue.pop(0)
+    state.current = next_key
+    url = MUSIC_LIST[next_key]
 
     try:
-        source = discord.FFmpegPCMAudio(filepath, **ffmpeg_options)
+        source = discord.FFmpegPCMAudio(url, **FFMPEG_OPTIONS)
     except Exception as e:
         print(f"FFmpeg Error: {e}")
         asyncio.run_coroutine_threadsafe(ctx.send(f"音声作成エラー: `{e}`"), bot.loop)
@@ -163,18 +159,16 @@ async def _notify_and_play_next(ctx: commands.Context):
 @bot.event
 async def on_ready():
     print(f"ログインしました: {bot.user} (ID: {bot.user.id})")
-    print(f"音源フォルダ(絶対パス): {MUSIC_DIR}")
-    print(f"検出されたファイル: {list_music_files()}")
+    print(f"登録済みトラック数: {len(MUSIC_LIST)}")
 
 
-@bot.command(name="list", help="musicフォルダ内の曲一覧を表示します")
+@bot.command(name="list", help="登録されている曲・ラジオの一覧を表示します")
 async def list_songs(ctx: commands.Context):
-    files = list_music_files()
-    if not files:
-        await ctx.send(f"`{MUSIC_DIR}` にMP3ファイルが見つかりませんでした。")
+    if not MUSIC_LIST:
+        await ctx.send("登録されている曲・ラジオがありません。")
         return
-    listing = "\n".join(f"- {f}" for f in files)
-    await ctx.send(f"**利用可能な曲一覧**\n{listing}")
+    listing = "\n".join(f"- {key}" for key in MUSIC_LIST.keys())
+    await ctx.send(f"**利用可能な曲・ラジオ一覧**\n{listing}")
 
 
 @bot.command(name="play", help="指定した曲を1曲再生します(現在の再生を中断)")
@@ -183,8 +177,8 @@ async def play(ctx: commands.Context, *, keyword: str):
     if vc is None:
         return
 
-    filename = find_music_file(keyword)
-    if filename is None:
+    key = find_music_key(keyword)
+    if key is None:
         await ctx.send(f"曲が見つかりませんでした: `{keyword}`\n`{COMMAND_PREFIX}list` で一覧を確認してください。")
         return
 
@@ -193,20 +187,20 @@ async def play(ctx: commands.Context, *, keyword: str):
 
     if vc.is_playing() or vc.is_paused():
         vc.stop()
-        state.queue.insert(0, filename)
+        state.queue.insert(0, key)
     else:
-        state.queue.insert(0, filename)
+        state.queue.insert(0, key)
         play_next(ctx)
-        await ctx.send(f"再生開始処理を実行中: **{filename}**")
+        await ctx.send(f"再生開始処理を実行中: **{key}**")
         return
 
-    await ctx.send(f"再生を切り替えます: **{filename}**")
+    await ctx.send(f"再生を切り替えます: **{key}**")
 
 
 @bot.command(name="qadd", aliases=["queue"], help="曲をキューに追加します")
 async def qadd(ctx: commands.Context, *, keyword: str):
-    filename = find_music_file(keyword)
-    if filename is None:
+    key = find_music_key(keyword)
+    if key is None:
         await ctx.send(f"曲が見つかりませんでした: `{keyword}`\n`{COMMAND_PREFIX}list` で一覧を確認してください。")
         return
 
@@ -215,19 +209,18 @@ async def qadd(ctx: commands.Context, *, keyword: str):
         return
 
     state = get_state(ctx.guild.id)
-    state.queue.append(filename)
+    state.queue.append(key)
 
     if not vc.is_playing() and not vc.is_paused():
         play_next(ctx)
-        await ctx.send(f"再生開始: **{filename}**")
+        await ctx.send(f"再生開始: **{key}**")
     else:
-        await ctx.send(f"キューに追加しました: **{filename}**(現在 {len(state.queue)} 曲待ち)")
+        await ctx.send(f"キューに追加しました: **{key}**(現在 {len(state.queue)} 曲待ち)")
 
 
-@bot.command(name="playall", help="musicフォルダの曲を全てキューに入れて順番に再生します")
+@bot.command(name="playall", help="登録されている曲を全てキューに入れて順番に再生します")
 async def playall(ctx: commands.Context):
-    files = list_music_files()
-    if not files:
+    if not MUSIC_LIST:
         await ctx.send("再生できる曲がありません。")
         return
 
@@ -236,12 +229,13 @@ async def playall(ctx: commands.Context):
         return
 
     state = get_state(ctx.guild.id)
-    state.queue.extend(files)
+    keys = list(MUSIC_LIST.keys())
+    state.queue.extend(keys)
 
     if not vc.is_playing() and not vc.is_paused():
         play_next(ctx)
 
-    await ctx.send(f"{len(files)} 曲をキューに追加しました。順番に再生します。")
+    await ctx.send(f"{len(keys)} 曲をキューに追加しました。順番に再生します。")
 
 
 @bot.command(name="skip", help="今の曲をスキップして次の曲を再生します")

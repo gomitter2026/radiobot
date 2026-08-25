@@ -17,16 +17,12 @@ if not discord.opus.is_loaded():
         except OSError:
             continue
 
-# config.py から環境変数や設定を読み込み
-try:
-    from config import DISCORD_TOKEN, COMMAND_PREFIX
-except ImportError:
-    DISCORD_TOKEN = os.getenv('DISCORD_TOKEN')
-    COMMAND_PREFIX = '!'
+# --- コマンド接頭辞（プレフィックス）の設定 ---
+# 元のBot（!）と被らないように 'r!' に設定しています
+COMMAND_PREFIX = 'r!'
 
 # =========================================================
-# ★ここに音源の「名前」と「URL」のペアを登録します★
-# （末尾が .mp3 などの直リンクURLを指定してください）
+# ★Dropboxの直リンク（raw=1）を設定した音源リスト★
 # =========================================================
 MUSIC_LIST = {
     "radio1": "https://www.dropbox.com/scl/fi/72rdzsrcf0w3r1yhh3xuf/1.mp3?rlkey=0onnn1qpyfbvphagau524xtek&st=g6b4575x&raw=1",
@@ -54,7 +50,7 @@ class GuildMusicState:
     """サーバー(ギルド)ごとの再生状態を保持するクラス"""
 
     def __init__(self):
-        self.queue: list[str] = []       # 再生待ち（MUSIC_LISTのキー名）のリスト
+        self.queue: list[str] = []       # 再生待ちリスト
         self.current: str | None = None  # 現在再生中のキー名
         self.voice_client: discord.VoiceClient | None = None
 
@@ -163,19 +159,19 @@ async def _notify_and_play_next(ctx: commands.Context):
 @bot.event
 async def on_ready():
     print(f"ログインしました: {bot.user} (ID: {bot.user.id})")
-    print(f"登録済みトラック数: {len(MUSIC_LIST)}")
+    print(f"登録済みラジオ数: {len(MUSIC_LIST)}")
 
 
-@bot.command(name="list", help="登録されている曲・ラジオの一覧を表示します")
+@bot.command(name="list", help="登録されているラジオの一覧を表示します")
 async def list_songs(ctx: commands.Context):
     if not MUSIC_LIST:
-        await ctx.send("登録されている曲・ラジオがありません。")
+        await ctx.send("登録されているラジオがありません。")
         return
     listing = "\n".join(f"- {key}" for key in MUSIC_LIST.keys())
-    await ctx.send(f"**利用可能な曲・ラジオ一覧**\n{listing}")
+    await ctx.send(f"📻 **配信中のラジオ一覧**\n{listing}")
 
 
-@bot.command(name="play", help="指定した曲を1曲再生します(現在の再生を中断)")
+@bot.command(name="play", help="指定したラジオを1曲再生します(現在の再生を中断)")
 async def play(ctx: commands.Context, *, keyword: str):
     vc = await ensure_voice(ctx)
     if vc is None:
@@ -183,7 +179,7 @@ async def play(ctx: commands.Context, *, keyword: str):
 
     key = find_music_key(keyword)
     if key is None:
-        await ctx.send(f"曲が見つかりませんでした: `{keyword}`\n`{COMMAND_PREFIX}list` で一覧を確認してください。")
+        await ctx.send(f"ラジオが見つかりませんでした: `{keyword}`\n`{COMMAND_PREFIX}list` で一覧を確認してください。")
         return
 
     state = get_state(ctx.guild.id)
@@ -201,11 +197,11 @@ async def play(ctx: commands.Context, *, keyword: str):
     await ctx.send(f"再生を切り替えます: **{key}**")
 
 
-@bot.command(name="qadd", aliases=["queue"], help="曲をキューに追加します")
+@bot.command(name="qadd", aliases=["queue"], help="ラジオをキューに追加します")
 async def qadd(ctx: commands.Context, *, keyword: str):
     key = find_music_key(keyword)
     if key is None:
-        await ctx.send(f"曲が見つかりませんでした: `{keyword}`\n`{COMMAND_PREFIX}list` で一覧を確認してください。")
+        await ctx.send(f"ラジオが見つかりませんでした: `{keyword}`\n`{COMMAND_PREFIX}list` で一覧を確認してください。")
         return
 
     vc = await ensure_voice(ctx)
@@ -222,10 +218,10 @@ async def qadd(ctx: commands.Context, *, keyword: str):
         await ctx.send(f"キューに追加しました: **{key}**(現在 {len(state.queue)} 曲待ち)")
 
 
-@bot.command(name="playall", help="登録されている曲を全てキューに入れて順番に再生します")
+@bot.command(name="playall", help="登録されているラジオを全てキューに入れて順番に再生します")
 async def playall(ctx: commands.Context):
     if not MUSIC_LIST:
-        await ctx.send("再生できる曲がありません。")
+        await ctx.send("再生できるラジオがありません。")
         return
 
     vc = await ensure_voice(ctx)
@@ -239,17 +235,17 @@ async def playall(ctx: commands.Context):
     if not vc.is_playing() and not vc.is_paused():
         play_next(ctx)
 
-    await ctx.send(f"{len(keys)} 曲をキューに追加しました。順番に再生します。")
+    await ctx.send(f"{len(keys)} 件のラジオをキューに追加しました。順番に再生します。")
 
 
-@bot.command(name="skip", help="今の曲をスキップして次の曲を再生します")
+@bot.command(name="skip", help="今のラジオをスキップして次の曲を再生します")
 async def skip(ctx: commands.Context):
     state = get_state(ctx.guild.id)
     if state.voice_client and (state.voice_client.is_playing() or state.voice_client.is_paused()):
         state.voice_client.stop()
         await ctx.send("スキップしました。")
     else:
-        await ctx.send("現在再生中の曲がありません。")
+        await ctx.send("現在再生中のラジオがありません。")
 
 
 @bot.command(name="pause", help="再生を一時停止します")
@@ -259,7 +255,7 @@ async def pause(ctx: commands.Context):
         state.voice_client.pause()
         await ctx.send("一時停止しました。")
     else:
-        await ctx.send("再生中の曲がありません。")
+        await ctx.send("再生中のラジオがありません。")
 
 
 @bot.command(name="resume", help="一時停止した再生を再開します")
@@ -269,7 +265,7 @@ async def resume(ctx: commands.Context):
         state.voice_client.resume()
         await ctx.send("再生を再開しました。")
     else:
-        await ctx.send("一時停止中の曲がありません。")
+        await ctx.send("一時停止中のラジオがありません。")
 
 
 @bot.command(name="stop", help="再生を停止してキューをクリアします")
@@ -282,14 +278,14 @@ async def stop(ctx: commands.Context):
     await ctx.send("停止してキューをクリアしました。")
 
 
-@bot.command(name="nowplaying", aliases=["np"], help="現在再生中の曲を表示します")
+@bot.command(name="nowplaying", aliases=["np"], help="現在再生中のラジオを表示します")
 async def nowplaying(ctx: commands.Context):
     state = get_state(ctx.guild.id)
     if state.current:
         remaining = len(state.queue)
         await ctx.send(f"再生中: **{state.current}**(待ち {remaining} 曲)")
     else:
-        await ctx.send("現在再生中の曲はありません。")
+        await ctx.send("現在再生中のラジオはありません。")
 
 
 @bot.command(name="leave", help="ボイスチャンネルから切断します")
@@ -306,4 +302,8 @@ async def leave(ctx: commands.Context):
 
 
 if __name__ == "__main__":
-    bot.run(DISCORD_TOKEN)
+    TOKEN = os.getenv('DISCORD_TOKEN')
+    if TOKEN:
+        bot.run(TOKEN)
+    else:
+        print("エラー: DISCORD_TOKEN が設定されていません。")

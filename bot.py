@@ -32,6 +32,7 @@ MUSIC_LIST = {
     "radio5": "https://www.dropbox.com/scl/fi/7iirzw2lgmw3lhc2576pj/5.mp3?rlkey=znwofthicx8dodsc6sfnyps4z&st=f3clestp&raw=1", 
     "radio6": "https://www.dropbox.com/scl/fi/v2jeksnjx72iqbrvidtdm/6.mp3?rlkey=n4s2z50z7b0yow0o3mm3l41le&st=t7vod37g&raw=1",
     "radio7": "https://www.dropbox.com/scl/fi/ercj3jq5xninwrnxs3er8/7.mp3?rlkey=z4a8ft29mm4pb9nqegoyjc66w&st=918r3d5r&raw=1",
+    "radio8": "https://www.dropbox.com/scl/fi/9bc1hmuarfb2juhcu215r/8.mp3?rlkey=yql5hqq21rkhfuuv3a1inwg68&st=39yl25gg&raw=1",
 }
 
 FFMPEG_OPTIONS = {
